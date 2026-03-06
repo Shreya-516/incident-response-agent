@@ -1,0 +1,102 @@
+{
+  "name": "Autonomous Incident Response Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "mode": "everyX",
+              "value": 5
+            }
+          ]
+        }
+      },
+      "id": "Alert Trigger",
+      "name": "Alert Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [\n  {\n    \"service\": \"database\",\n    \"alert_message\": \"Database process killed due to out of memory exception\",\n    \"severity\": \"CRITICAL\",\n    \"timestamp\": new Date().toISOString()\n  }\n];"
+      },
+      "id": "Mock Alert",
+      "name": "Mock Alert",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:5000/analyze",
+        "method": "POST",
+        "bodyParametersUi": "json",
+        "body": "={\"service\": $json.service, \"alert_message\": $json.alert_message, \"severity\": $json.severity, \"timestamp\": $json.timestamp}"
+      },
+      "id": "Call Python Agent",
+      "name": "Call Python Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const report = $json;\nreturn {\n  \"incident_id\": report.incident_id,\n  \"root_cause\": report.detected_root_cause,\n  \"remediation_steps\": report.remediation_steps,\n  \"confidence\": report.confidence,\n  \"status\": \"REPORTED\"\n};"
+      },
+      "id": "Format Report",
+      "name": "Format Report",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        850,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Alert Trigger": {
+      "main": [
+        [
+          {
+            "node": "Mock Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mock Alert": {
+      "main": [
+        [
+          {
+            "node": "Call Python Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Python Agent": {
+      "main": [
+        [
+          {
+            "node": "Format Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
