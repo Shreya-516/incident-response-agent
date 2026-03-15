@@ -3,6 +3,7 @@ import os
 from dotenv import load_dotenv
 import json
 from datetime import datetime
+from knowledge_base import create_knowledge_base, search_incidents
 
 load_dotenv()
 
@@ -15,6 +16,7 @@ class IncidentResponseAgent:
             genai.configure(api_key=api_key)
         self.model = genai.GenerativeModel("gemini-2.5-flash-lite")
         self.incident_history = []
+        self.kb_collection = create_knowledge_base()
     
     def fetch_logs(self, service_name: str):
         """Simulate fetching logs from a service"""
@@ -60,12 +62,9 @@ class IncidentResponseAgent:
         return metrics.get(service_name, {})
     
     def search_knowledge_base(self, query: str, kb_docs: list):
-        """Search similar past incidents (RAG)"""
-        results = []
-        for doc in kb_docs:
-            if any(word in doc["content"].lower() for word in query.lower().split()):
-                results.append(doc)
-        return results[:3]
+            """Search similar past incidents using ChromaDB semantic search"""
+            results = search_incidents(self.kb_collection, query, n_results=3)
+            return results
     
     def reason_about_incident(self, alert_data: dict, kb_results: list):
         """Use Gemini to reason about root cause"""
